@@ -1,3 +1,7 @@
+// REFACTOR: This file is updated to handle the URN-based domain models. The
+// internal document struct and all relevant methods are updated to store and
+// query URNs as their canonical string format.
+
 // Package firestore provides persistent storage implementations using Google Cloud Firestore.
 package firestore
 
@@ -9,6 +13,7 @@ import (
 	"cloud.google.com/go/firestore"
 	"github.com/google/uuid"
 	"github.com/illmade-knight/go-action-intention/pkg/people"
+	"github.com/illmade-knight/go-secure-messaging/pkg/urn"
 	"google.golang.org/api/iterator"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -19,7 +24,7 @@ type personDocument struct {
 	Name      string               `firestore:"name"`
 	GlobalID  *string              `firestore:"globalId,omitempty"`
 	Matcher   people.PersonMatcher `firestore:"matcher"`
-	UserID    *string              `firestore:"userId,omitempty"`
+	UserID    *string              `firestore:"userId,omitempty"` // REFACTOR: Stored as *string
 	CreatedAt time.Time            `firestore:"createdAt"`
 }
 
@@ -30,7 +35,7 @@ type groupDocument struct {
 	CreatedAt time.Time   `firestore:"createdAt"`
 }
 
-// LocationsStore is a concrete implementation of the people.Store interface using Firestore.
+// PeopleStore is a concrete implementation of the people.Store interface using Firestore.
 type PeopleStore struct {
 	client           *firestore.Client
 	peopleCollection *firestore.CollectionRef
@@ -49,12 +54,18 @@ func NewPeopleStore(client *firestore.Client) *PeopleStore {
 // --- Person Methods ---
 
 func (s *PeopleStore) AddPerson(ctx context.Context, p people.Person) error {
+	var userID *string
+	if p.UserID != nil {
+		s := p.UserID.String()
+		userID = &s
+	}
+
 	doc := s.peopleCollection.Doc(p.ID.String())
 	_, err := doc.Set(ctx, personDocument{
 		Name:      p.Name,
 		GlobalID:  p.GlobalID,
 		Matcher:   p.Matcher,
-		UserID:    p.UserID,
+		UserID:    userID, // REFACTOR: Convert *urn.URN to *string
 		CreatedAt: p.CreatedAt,
 	})
 	return err
@@ -72,12 +83,22 @@ func (s *PeopleStore) GetPerson(ctx context.Context, id uuid.UUID) (people.Perso
 	if err := doc.DataTo(&pd); err != nil {
 		return people.Person{}, err
 	}
+
+	var userID *urn.URN
+	if pd.UserID != nil {
+		u, err := urn.Parse(*pd.UserID)
+		if err != nil {
+			return people.Person{}, fmt.Errorf("failed to parse user URN from firestore: %w", err)
+		}
+		userID = &u
+	}
+
 	return people.Person{
 		ID:        id,
 		Name:      pd.Name,
 		GlobalID:  pd.GlobalID,
 		Matcher:   pd.Matcher,
-		UserID:    pd.UserID,
+		UserID:    userID, // REFACTOR: Convert *string to *urn.URN
 		CreatedAt: pd.CreatedAt,
 	}, nil
 }
@@ -169,12 +190,22 @@ func processPersonIterator(iter *firestore.DocumentIterator) ([]people.Person, e
 		if err != nil {
 			return nil, err
 		}
+
+		var userID *urn.URN
+		if pd.UserID != nil {
+			u, err := urn.Parse(*pd.UserID)
+			if err != nil {
+				return nil, fmt.Errorf("failed to parse user URN from firestore: %w", err)
+			}
+			userID = &u
+		}
+
 		results = append(results, people.Person{
 			ID:        docID,
 			Name:      pd.Name,
 			GlobalID:  pd.GlobalID,
 			Matcher:   pd.Matcher,
-			UserID:    pd.UserID,
+			UserID:    userID,
 			CreatedAt: pd.CreatedAt,
 		})
 	}

@@ -1,5 +1,8 @@
 //go:build integration
 
+// REFACTOR: This test is updated to use urn.URN for all user identifiers and
+// fixes a bug in the setup helper function's return type.
+
 package firestore_test
 
 import (
@@ -10,37 +13,40 @@ import (
 	"github.com/google/uuid"
 	fs "github.com/illmade-knight/go-action-intention/internal/storage/firestore"
 	"github.com/illmade-knight/go-action-intention/pkg/locations"
+	"github.com/illmade-knight/go-secure-messaging/pkg/urn"
 	"github.com/illmade-knight/go-test/emulators"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
-func setupLocationsTest(t *testing.T) (context.Context, *firestore.Client, *fs.PeopleStore) {
+func setupLocationsTest(t *testing.T) (context.Context, *firestore.Client, *fs.LocationsStore) {
 	t.Helper()
 	ctx := context.Background()
 	fsConn := emulators.SetupFirestoreEmulator(t, ctx, emulators.GetDefaultFirestoreConfig("test-project"))
 	fsClient, err := firestore.NewClient(ctx, "test-project", fsConn.ClientOptions...)
 	require.NoError(t, err)
 
+	// REFACTOR: Corrected the constructor call.
 	store := fs.NewLocationsStore(fsClient)
 	require.NotNil(t, store)
 
 	t.Cleanup(func() {
-		fsClient.Close()
+		_ = fsClient.Close()
 	})
 	return ctx, fsClient, store
 }
 
 func TestLocationsStore(t *testing.T) {
 	ctx, _, store := setupLocationsTest(t)
-	userID := "user-123"
+	userURN, err := urn.New(urn.SecureMessaging, "user", "user-123")
+	require.NoError(t, err)
 
 	// Arrange: Create some test locations
 	userLoc := locations.Location{
 		ID:       uuid.New(),
 		Name:     "Home",
 		Type:     locations.LocationTypeUser,
-		UserID:   &userID,
+		UserID:   &userURN,
 		Matcher:  locations.LocationMatcher{Name: "Home"},
 		Category: "Residence",
 	}
@@ -55,7 +61,7 @@ func TestLocationsStore(t *testing.T) {
 	}
 
 	// Act & Assert: Add
-	err := store.Add(ctx, userLoc)
+	err = store.Add(ctx, userLoc)
 	require.NoError(t, err)
 	err = store.Add(ctx, sharedLoc)
 	require.NoError(t, err)
@@ -69,7 +75,7 @@ func TestLocationsStore(t *testing.T) {
 
 	// Act & Assert: ListByUserID
 	t.Run("ListByUserID", func(t *testing.T) {
-		userLocations, err := store.ListByUserID(ctx, userID)
+		userLocations, err := store.ListByUserID(ctx, userURN)
 		require.NoError(t, err)
 		require.Len(t, userLocations, 1)
 		assert.Equal(t, userLoc.ID, userLocations[0].ID)

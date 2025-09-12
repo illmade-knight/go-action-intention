@@ -1,3 +1,6 @@
+// REFACTOR: This file is updated to handle the URN-based domain models. The
+// internal document structs now store URNs as their canonical string format.
+
 // Package firestore provides persistent storage implementations using Google Cloud Firestore.
 package firestore
 
@@ -9,6 +12,7 @@ import (
 	"cloud.google.com/go/firestore"
 	"github.com/google/uuid"
 	"github.com/illmade-knight/go-action-intention/pkg/intentions"
+	"github.com/illmade-knight/go-secure-messaging/pkg/urn"
 	"google.golang.org/api/iterator"
 )
 
@@ -22,8 +26,8 @@ type targetDocument struct {
 
 // intentionDocument is the private struct that is actually stored in Firestore.
 type intentionDocument struct {
-	User         string           `firestore:"user"`
-	Participants []string         `firestore:"participants"`
+	User         string           `firestore:"user"`         // REFACTOR: Stored as string
+	Participants []string         `firestore:"participants"` // REFACTOR: Stored as []string
 	Action       string           `firestore:"action"`
 	Targets      []targetDocument `firestore:"targets"`
 	StartTime    time.Time        `firestore:"startTime"`
@@ -83,9 +87,15 @@ func (s *IntentionStore) Add(ctx context.Context, intent intentions.Intention) e
 		targetDocs[i] = doc
 	}
 
+	// REFACTOR: Convert participant URNs to strings for storage.
+	participantStrings := make([]string, len(intent.Participants))
+	for i, p := range intent.Participants {
+		participantStrings[i] = p.String()
+	}
+
 	doc := intentionDocument{
-		User:         intent.User,
-		Participants: intent.Participants,
+		User:         intent.User.String(), // REFACTOR: Convert URN to string
+		Participants: participantStrings,
 		Action:       intent.Action,
 		Targets:      targetDocs,
 		StartTime:    intent.StartTime,
@@ -101,7 +111,8 @@ func (s *IntentionStore) Add(ctx context.Context, intent intentions.Intention) e
 func (s *IntentionStore) Query(ctx context.Context, spec intentions.QuerySpec) ([]intentions.Intention, error) {
 	q := s.collection.Query
 	if spec.User != nil {
-		q = q.Where("user", "==", *spec.User)
+		// REFACTOR: Use the URN's string representation for the query.
+		q = q.Where("user", "==", spec.User.String())
 	}
 	if spec.ActiveAt != nil {
 		q = q.Where("startTime", "<=", *spec.ActiveAt).Where("endTime", ">=", *spec.ActiveAt)
@@ -137,10 +148,24 @@ func (s *IntentionStore) Query(ctx context.Context, spec intentions.QuerySpec) (
 			return nil, err
 		}
 
+		// REFACTOR: Parse strings from DB back into URNs.
+		userURN, err := urn.Parse(idoc.User)
+		if err != nil {
+			return nil, fmt.Errorf("failed to parse user URN from firestore: %w", err)
+		}
+		participantURNs := make([]urn.URN, len(idoc.Participants))
+		for i, pStr := range idoc.Participants {
+			pURN, err := urn.Parse(pStr)
+			if err != nil {
+				return nil, fmt.Errorf("failed to parse participant URN from firestore: %w", err)
+			}
+			participantURNs[i] = pURN
+		}
+
 		results = append(results, intentions.Intention{
 			ID:           docID,
-			User:         idoc.User,
-			Participants: idoc.Participants,
+			User:         userURN,
+			Participants: participantURNs,
 			Action:       idoc.Action,
 			Targets:      targets,
 			StartTime:    idoc.StartTime,

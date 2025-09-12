@@ -1,3 +1,6 @@
+// REFACTOR: This file is updated to use the canonical urn.URN type for the
+// UserID field, replacing the primitive *string type.
+
 // FILE: people/models.go
 
 package people
@@ -7,6 +10,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/illmade-knight/go-secure-messaging/pkg/urn"
 )
 
 // MatchResult mirrors the one in the locations package.
@@ -49,7 +53,7 @@ type Person struct {
 	Name      string        `json:"name"`
 	GlobalID  *string       `json:"global_id,omitempty"`
 	Matcher   PersonMatcher `json:"matcher"`
-	UserID    *string       `json:"user_id,omitempty"`
+	UserID    *urn.URN      `json:"user_id,omitempty"` // REFACTOR: Changed from *string to *urn.URN
 	CreatedAt time.Time     `json:"created_at"`
 }
 

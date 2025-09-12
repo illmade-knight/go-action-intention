@@ -1,3 +1,7 @@
+// REFACTOR: This file is updated to align with the URN-based domain models.
+// All method signatures that previously accepted a string for a user now
+// accept the canonical urn.URN type.
+
 // FILE: intentions/service.go
 
 package intentions
@@ -8,6 +12,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/illmade-knight/go-secure-messaging/pkg/urn"
 )
 
 // IntentionService provides the business logic for managing intentions.
@@ -30,16 +35,16 @@ func (s *IntentionService) GetStore() Store {
 }
 
 // AddIntention creates a new intention, validates it, and saves it to the store.
-// MODIFIED: The 'target' parameter is now a slice 'targets []Target'.
-func (s *IntentionService) AddIntention(ctx context.Context, user, action string, targets []Target, start, end time.Time) (Intention, error) {
+// REFACTOR: The 'user' parameter is now a urn.URN.
+func (s *IntentionService) AddIntention(ctx context.Context, user urn.URN, action string, targets []Target, start, end time.Time) (Intention, error) {
 	// --- Validation ---
-	if user == "" || action == "" {
+	if user.IsZero() || action == "" {
 		return Intention{}, fmt.Errorf("user and action cannot be empty")
 	}
 	if end.Before(start) {
 		return Intention{}, fmt.Errorf("end time cannot be before start time")
 	}
-	if len(targets) == 0 { // MODIFIED: Validation logic updated
+	if len(targets) == 0 {
 		return Intention{}, fmt.Errorf("at least one target is required")
 	}
 
@@ -47,7 +52,7 @@ func (s *IntentionService) AddIntention(ctx context.Context, user, action string
 		ID:        uuid.New(),
 		User:      user,
 		Action:    action,
-		Targets:   targets, // MODIFIED: Assignment updated
+		Targets:   targets,
 		StartTime: start,
 		EndTime:   end,
 		CreatedAt: time.Now(),
@@ -60,7 +65,8 @@ func (s *IntentionService) AddIntention(ctx context.Context, user, action string
 }
 
 // GetActiveIntentionsForUser is a convenient method to find what a user is currently doing.
-func (s *IntentionService) GetActiveIntentionsForUser(ctx context.Context, user string) ([]Intention, error) {
+// REFACTOR: The 'user' parameter is now a urn.URN.
+func (s *IntentionService) GetActiveIntentionsForUser(ctx context.Context, user urn.URN) ([]Intention, error) {
 	now := time.Now()
 	spec := QuerySpec{
 		User:     &user,

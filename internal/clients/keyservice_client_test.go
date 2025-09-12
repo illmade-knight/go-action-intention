@@ -1,3 +1,6 @@
+// REFACTOR: This test is updated to use urn.URN for all entity identifiers,
+// validating the refactored KeyServiceClient.
+
 package clients_test
 
 import (
@@ -7,19 +10,21 @@ import (
 	"testing"
 
 	"github.com/illmade-knight/go-action-intention/internal/clients"
+	"github.com/illmade-knight/go-secure-messaging/pkg/urn"
 	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
 func TestKeyServiceClient(t *testing.T) {
-	const testUserID = "user-123"
+	testURN, err := urn.New(urn.SecureMessaging, "user", "user-123")
+	require.NoError(t, err)
 	const testKey = "my-public-key"
 	ctx := context.Background()
 
 	// Arrange: Create a mock HTTP server to act as the key service
 	mockServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		expectedPath := "/keys/" + testUserID
+		expectedPath := "/keys/" + testURN.String()
 		if r.URL.Path != expectedPath {
 			http.NotFound(w, r)
 			return
@@ -43,7 +48,7 @@ func TestKeyServiceClient(t *testing.T) {
 
 	t.Run("GetKey - Success", func(t *testing.T) {
 		// Act
-		key, err := client.GetKey(ctx, testUserID)
+		key, err := client.GetKey(ctx, testURN)
 
 		// Assert
 		require.NoError(t, err)
@@ -52,7 +57,9 @@ func TestKeyServiceClient(t *testing.T) {
 
 	t.Run("GetKey - Not Found", func(t *testing.T) {
 		// Act
-		_, err := client.GetKey(ctx, "non-existent-user")
+		nonExistentURN, err := urn.New(urn.SecureMessaging, "user", "non-existent-user")
+		require.NoError(t, err)
+		_, err = client.GetKey(ctx, nonExistentURN)
 
 		// Assert
 		require.Error(t, err)
@@ -61,7 +68,7 @@ func TestKeyServiceClient(t *testing.T) {
 
 	t.Run("StoreKey - Success", func(t *testing.T) {
 		// Act
-		err := client.StoreKey(ctx, testUserID, []byte(testKey))
+		err := client.StoreKey(ctx, testURN, []byte(testKey))
 
 		// Assert
 		require.NoError(t, err)

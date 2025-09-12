@@ -1,3 +1,6 @@
+// REFACTOR: This file is updated to allow linking a Person to a User URN,
+// aligning it with the updated domain models.
+
 // FILE: people/service.go
 
 package people
@@ -7,6 +10,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/illmade-knight/go-secure-messaging/pkg/urn"
 )
 
 // Service provides logic for managing people and groups.
@@ -19,10 +23,13 @@ func NewService(store Store) *Service {
 }
 
 // CreatePerson adds a new person to the system.
-func (s *Service) CreatePerson(ctx context.Context, name string) (Person, error) {
+// REFACTOR: Added an optional userURN parameter to link a person to a system user.
+func (s *Service) CreatePerson(ctx context.Context, name string, userURN *urn.URN) (Person, error) {
 	p := Person{
 		ID:        uuid.New(),
 		Name:      name,
+		Matcher:   PersonMatcher{Name: name},
+		UserID:    userURN,
 		CreatedAt: time.Now(),
 	}
 	err := s.store.AddPerson(ctx, p)

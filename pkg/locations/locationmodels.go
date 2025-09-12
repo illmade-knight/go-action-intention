@@ -1,3 +1,6 @@
+// REFACTOR: This file is updated to use the canonical urn.URN type for the
+// UserID field, replacing the primitive *string type.
+
 // FILE: locations/models.go
 
 package locations
@@ -8,6 +11,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/illmade-knight/go-secure-messaging/pkg/urn"
 )
 
 // LocationType distinguishes between different kinds of locations.
@@ -73,6 +77,6 @@ type Location struct {
 	GlobalID  *string         `json:"global_id,omitempty"` // For public, shared entities
 	Matcher   LocationMatcher `json:"matcher"`             // For matching user-generated entities
 	Type      LocationType    `json:"type"`
-	UserID    *string         `json:"user_id,omitempty"`
+	UserID    *urn.URN        `json:"user_id,omitempty"` // REFACTOR: Changed from *string to *urn.URN
 	CreatedAt time.Time       `json:"created_at"`
 }

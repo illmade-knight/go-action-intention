@@ -5,13 +5,15 @@ package intentions
 import (
 	"context"
 	"time"
+
+	"github.com/illmade-knight/go-secure-messaging/pkg/urn"
 )
 
 // QuerySpec defines the parameters for a query.
 // Using pointers allows us to distinguish between a filter not being set
 // and a filter having an empty value.
 type QuerySpec struct {
-	User     *string
+	User     *urn.URN
 	ActiveAt *time.Time // Find intentions that are active at this specific time.
 }
 

@@ -1,5 +1,8 @@
 //go:build integration
 
+// REFACTOR: This test is updated to use urn.URN when creating a Person linked
+// to a system user, aligning with the refactored domain models.
+
 package firestore_test
 
 import (
@@ -10,6 +13,7 @@ import (
 	"github.com/google/uuid"
 	fst "github.com/illmade-knight/go-action-intention/internal/storage/firestore"
 	"github.com/illmade-knight/go-action-intention/pkg/people"
+	"github.com/illmade-knight/go-secure-messaging/pkg/urn"
 	"github.com/illmade-knight/go-test/emulators"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -26,7 +30,7 @@ func setupPeopleTest(t *testing.T) (context.Context, *firestore.Client, *fst.Peo
 	require.NotNil(t, store)
 
 	t.Cleanup(func() {
-		fsClient.Close()
+		_ = fsClient.Close()
 	})
 	return ctx, fsClient, store
 }
@@ -34,6 +38,8 @@ func setupPeopleTest(t *testing.T) (context.Context, *firestore.Client, *fst.Peo
 func TestPeopleStore(t *testing.T) {
 	ctx, _, store := setupPeopleTest(t)
 	globalID := "person-abc"
+	userURN, err := urn.New(urn.SecureMessaging, "user", "user-456")
+	require.NoError(t, err)
 
 	// Arrange: Create test data
 	person1 := people.Person{
@@ -41,11 +47,13 @@ func TestPeopleStore(t *testing.T) {
 		Name:     "Alice",
 		GlobalID: &globalID,
 		Matcher:  people.PersonMatcher{Name: "Alice"},
+		UserID:   &userURN, // This person is linked to a system user
 	}
 	person2 := people.Person{
 		ID:      uuid.New(),
 		Name:    "Bob",
 		Matcher: people.PersonMatcher{Name: "Bob"},
+		UserID:  nil, // This person is not a system user
 	}
 	group1 := people.Group{
 		ID:        uuid.New(),
@@ -54,7 +62,7 @@ func TestPeopleStore(t *testing.T) {
 	}
 
 	// Act & Assert: Add
-	err := store.AddPerson(ctx, person1)
+	err = store.AddPerson(ctx, person1)
 	require.NoError(t, err)
 	err = store.AddPerson(ctx, person2)
 	require.NoError(t, err)
@@ -65,6 +73,8 @@ func TestPeopleStore(t *testing.T) {
 		retrieved, err := store.GetPerson(ctx, person1.ID)
 		require.NoError(t, err)
 		assert.Equal(t, person1.Name, retrieved.Name)
+		require.NotNil(t, retrieved.UserID)
+		assert.Equal(t, userURN, *retrieved.UserID)
 	})
 
 	t.Run("GetGroup", func(t *testing.T) {

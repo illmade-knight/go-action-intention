@@ -1,3 +1,6 @@
+// REFACTOR: The logging statements in this file are updated to correctly
+// handle the urn.URN type by using its .String() method.
+
 // Package clients provides HTTP clients for communicating with external microservices.
 package clients
 
@@ -56,6 +59,7 @@ func (c *RoutingServiceClient) Send(ctx context.Context, envelope *transport.Sec
 		return fmt.Errorf("routing service returned unexpected status code: %d", resp.StatusCode)
 	}
 
-	c.logger.Info().Str("sender_id", envelope.SenderID).Str("recipient_id", envelope.RecipientID).Msg("Successfully sent envelope to routing service")
+	// REFACTOR: Use the .String() method to correctly log the URN identifiers.
+	c.logger.Info().Str("sender_id", envelope.SenderID.String()).Str("recipient_id", envelope.RecipientID.String()).Msg("Successfully sent envelope to routing service")
 	return nil
 }

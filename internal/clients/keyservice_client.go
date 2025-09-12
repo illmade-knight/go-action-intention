@@ -1,3 +1,7 @@
+// REFACTOR: This file is updated to communicate with the now URN-aware
+// go-key-service. All methods that previously accepted a string userID now
+// accept the canonical urn.URN type.
+
 // Package clients provides HTTP clients for communicating with external microservices.
 package clients
 
@@ -9,6 +13,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/illmade-knight/go-secure-messaging/pkg/urn"
 	"github.com/rs/zerolog"
 )
 
@@ -30,9 +35,11 @@ func NewKeyServiceClient(baseURL string, logger zerolog.Logger) *KeyServiceClien
 	}
 }
 
-// GetKey fetches a user's public key.
-func (c *KeyServiceClient) GetKey(ctx context.Context, userID string) ([]byte, error) {
-	url := fmt.Sprintf("%s/keys/%s", c.baseURL, userID)
+// GetKey fetches an entity's public key.
+// REFACTOR: Method signature changed to accept urn.URN.
+func (c *KeyServiceClient) GetKey(ctx context.Context, entityURN urn.URN) ([]byte, error) {
+	// REFACTOR: Use the URN's string representation to build the URL.
+	url := fmt.Sprintf("%s/keys/%s", c.baseURL, entityURN.String())
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create get key request: %w", err)
@@ -45,7 +52,7 @@ func (c *KeyServiceClient) GetKey(ctx context.Context, userID string) ([]byte, e
 	defer resp.Body.Close()
 
 	if resp.StatusCode == http.StatusNotFound {
-		return nil, fmt.Errorf("key for user %s not found", userID)
+		return nil, fmt.Errorf("key for entity %s not found", entityURN.String())
 	}
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("key service returned unexpected status code: %d", resp.StatusCode)
@@ -56,13 +63,15 @@ func (c *KeyServiceClient) GetKey(ctx context.Context, userID string) ([]byte, e
 		return nil, fmt.Errorf("failed to read key from response body: %w", err)
 	}
 
-	c.logger.Info().Str("user_id", userID).Msg("Successfully fetched public key")
+	c.logger.Info().Str("entity_urn", entityURN.String()).Msg("Successfully fetched public key")
 	return key, nil
 }
 
-// StoreKey uploads a user's public key.
-func (c *KeyServiceClient) StoreKey(ctx context.Context, userID string, key []byte) error {
-	url := fmt.Sprintf("%s/keys/%s", c.baseURL, userID)
+// StoreKey uploads an entity's public key.
+// REFACTOR: Method signature changed to accept urn.URN.
+func (c *KeyServiceClient) StoreKey(ctx context.Context, entityURN urn.URN, key []byte) error {
+	// REFACTOR: Use the URN's string representation to build the URL.
+	url := fmt.Sprintf("%s/keys/%s", c.baseURL, entityURN.String())
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(key))
 	if err != nil {
 		return fmt.Errorf("failed to create store key request: %w", err)
@@ -79,6 +88,6 @@ func (c *KeyServiceClient) StoreKey(ctx context.Context, userID string, key []by
 		return fmt.Errorf("key service returned unexpected status code for store: %d", resp.StatusCode)
 	}
 
-	c.logger.Info().Str("user_id", userID).Msg("Successfully stored public key")
+	c.logger.Info().Str("entity_urn", entityURN.String()).Msg("Successfully stored public key")
 	return nil
 }

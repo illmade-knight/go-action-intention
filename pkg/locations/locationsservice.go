@@ -1,3 +1,6 @@
+// REFACTOR: This file is updated to align with the URN-based domain models.
+// The AddUserLocation method now accepts the canonical urn.URN type.
+
 // FILE: locations/service.go
 
 package locations
@@ -7,6 +10,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/illmade-knight/go-secure-messaging/pkg/urn"
 )
 
 // Service provides the business logic for managing locations.
@@ -19,7 +23,8 @@ func NewService(store Store) *Service {
 }
 
 // AddUserLocation creates a new location private to a specific user.
-func (s *Service) AddUserLocation(ctx context.Context, userID, name, category string) (Location, error) {
+// REFACTOR: The 'userID' parameter is now a urn.URN.
+func (s *Service) AddUserLocation(ctx context.Context, userID urn.URN, name, category string) (Location, error) {
 	loc := Location{
 		ID:        uuid.New(),
 		Name:      name,

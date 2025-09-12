@@ -1,3 +1,6 @@
+// REFACTOR: This test is updated to use the canonical, URN-based
+// transport.SecureEnvelope, validating the refactored RoutingServiceClient.
+
 package clients_test
 
 import (
@@ -9,6 +12,7 @@ import (
 
 	"github.com/illmade-knight/go-action-intention/internal/clients"
 	"github.com/illmade-knight/go-secure-messaging/pkg/transport"
+	"github.com/illmade-knight/go-secure-messaging/pkg/urn"
 	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -16,9 +20,14 @@ import (
 
 func TestRoutingServiceClient_Send(t *testing.T) {
 	ctx := context.Background()
+	senderURN, err := urn.New(urn.SecureMessaging, "user", "user-alice")
+	require.NoError(t, err)
+	recipientURN, err := urn.New(urn.SecureMessaging, "user", "user-bob")
+	require.NoError(t, err)
+
 	testEnvelope := &transport.SecureEnvelope{
-		SenderID:    "user-alice",
-		RecipientID: "user-bob",
+		SenderID:    senderURN,
+		RecipientID: recipientURN,
 	}
 
 	// Arrange: Create a mock HTTP server to act as the routing service
@@ -40,7 +49,7 @@ func TestRoutingServiceClient_Send(t *testing.T) {
 	client := clients.NewRoutingServiceClient(mockServer.URL, zerolog.Nop())
 
 	// Act
-	err := client.Send(ctx, testEnvelope)
+	err = client.Send(ctx, testEnvelope)
 
 	// Assert
 	require.NoError(t, err)

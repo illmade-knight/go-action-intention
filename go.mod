@@ -10,7 +10,7 @@ require (
 	github.com/google/uuid v1.6.0
 	github.com/illmade-knight/go-dataflow v0.3.4-beta
 	github.com/illmade-knight/go-key-service v0.0.0
-	github.com/illmade-knight/go-secure-messaging v0.0.3-beta
+	github.com/illmade-knight/go-secure-messaging v0.0.9-beta
 	github.com/illmade-knight/go-test v0.0.6
 	github.com/illmade-knight/routing-service v0.0.0
 	github.com/rs/zerolog v1.34.0

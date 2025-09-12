@@ -1,3 +1,7 @@
+// REFACTOR: This file is updated to handle the URN-based domain models. The
+// internal document struct and all relevant methods are updated to store and
+// query URNs as their canonical string format.
+
 // Package firestore provides persistent storage implementations using Google Cloud Firestore.
 package firestore
 
@@ -9,20 +13,20 @@ import (
 	"cloud.google.com/go/firestore"
 	"github.com/google/uuid"
 	"github.com/illmade-knight/go-action-intention/pkg/locations"
+	"github.com/illmade-knight/go-secure-messaging/pkg/urn"
 	"google.golang.org/api/iterator"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
 
-// locationDocument is the private struct used for Firestore marshalling. This keeps
-// the public domain model in `pkg/locations` clean from persistence-specific tags.
+// locationDocument is the private struct used for Firestore marshalling.
 type locationDocument struct {
 	Name      string                    `firestore:"name"`
 	Category  string                    `firestore:"category"`
 	GlobalID  *string                   `firestore:"globalId,omitempty"`
 	Matcher   locations.LocationMatcher `firestore:"matcher"`
 	Type      locations.LocationType    `firestore:"type"`
-	UserID    *string                   `firestore:"userId,omitempty"`
+	UserID    *string                   `firestore:"userId,omitempty"` // REFACTOR: Stored as *string
 	CreatedAt time.Time                 `firestore:"createdAt"`
 }
 
@@ -40,19 +44,34 @@ func NewLocationsStore(client *firestore.Client) *LocationsStore {
 	}
 }
 
+// toLocationDocument handles the conversion from the domain model to the Firestore document.
 func toLocationDocument(loc locations.Location) locationDocument {
+	var userID *string
+	if loc.UserID != nil {
+		s := loc.UserID.String()
+		userID = &s
+	}
 	return locationDocument{
 		Name:      loc.Name,
 		Category:  loc.Category,
 		GlobalID:  loc.GlobalID,
 		Matcher:   loc.Matcher,
 		Type:      loc.Type,
-		UserID:    loc.UserID,
+		UserID:    userID, // REFACTOR: Convert *urn.URN to *string
 		CreatedAt: loc.CreatedAt,
 	}
 }
 
-func toLocation(docID uuid.UUID, doc locationDocument) locations.Location {
+// toLocation handles the conversion from the Firestore document to the domain model.
+func toLocation(docID uuid.UUID, doc locationDocument) (locations.Location, error) {
+	var userID *urn.URN
+	if doc.UserID != nil {
+		u, err := urn.Parse(*doc.UserID)
+		if err != nil {
+			return locations.Location{}, fmt.Errorf("failed to parse user URN from firestore: %w", err)
+		}
+		userID = &u
+	}
 	return locations.Location{
 		ID:        docID,
 		Name:      doc.Name,
@@ -60,9 +79,9 @@ func toLocation(docID uuid.UUID, doc locationDocument) locations.Location {
 		GlobalID:  doc.GlobalID,
 		Matcher:   doc.Matcher,
 		Type:      doc.Type,
-		UserID:    doc.UserID,
+		UserID:    userID, // REFACTOR: Convert *string to *urn.URN
 		CreatedAt: doc.CreatedAt,
-	}
+	}, nil
 }
 
 // Add saves a new location to the store.
@@ -86,12 +105,14 @@ func (s *LocationsStore) GetByID(ctx context.Context, id uuid.UUID) (locations.L
 	if err := doc.DataTo(&ld); err != nil {
 		return locations.Location{}, err
 	}
-	return toLocation(id, ld), nil
+	return toLocation(id, ld)
 }
 
 // ListByUserID retrieves all locations for a specific user.
-func (s *LocationsStore) ListByUserID(ctx context.Context, userID string) ([]locations.Location, error) {
-	iter := s.collection.Where("userId", "==", userID).Documents(ctx)
+// REFACTOR: Method signature updated to accept urn.URN.
+func (s *LocationsStore) ListByUserID(ctx context.Context, userID urn.URN) ([]locations.Location, error) {
+	// REFACTOR: Use the URN's string representation for the query.
+	iter := s.collection.Where("userId", "==", userID.String()).Documents(ctx)
 	return processLocationIterator(iter)
 }
 
@@ -140,7 +161,11 @@ func processLocationIterator(iter *firestore.DocumentIterator) ([]locations.Loca
 		if err != nil {
 			return nil, err // Should not happen if we control IDs
 		}
-		results = append(results, toLocation(docID, ld))
+		loc, err := toLocation(docID, ld)
+		if err != nil {
+			return nil, err
+		}
+		results = append(results, loc)
 	}
 	return results, nil
 }

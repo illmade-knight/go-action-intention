@@ -14,12 +14,13 @@ import (
 	"github.com/illmade-knight/go-action-intention/pkg/reconciliation"
 	"github.com/illmade-knight/go-action-intention/pkg/sharing"
 	"github.com/illmade-knight/go-secure-messaging/pkg/transport"
+	"github.com/illmade-knight/go-secure-messaging/pkg/urn"
 	"github.com/rs/zerolog"
 )
 
 // KeyFetcher defines the interface for a component that can fetch a user's public key.
 type KeyFetcher interface {
-	GetKey(ctx context.Context, userID string) ([]byte, error)
+	GetKey(ctx context.Context, user urn.URN) ([]byte, error)
 }
 
 // EnvelopeSender defines the interface for a component that can send a secure envelope.
@@ -61,10 +62,10 @@ func New(
 }
 
 // ShareIntention orchestrates the entire process of securely sharing an intention.
-func (a *App) ShareIntention(ctx context.Context, senderID, recipientID string, intentionID uuid.UUID, privateKeyPEM []byte) error {
+func (a *App) ShareIntention(ctx context.Context, senderID, recipientID urn.URN, intentionID uuid.UUID, privateKeyPEM []byte) error {
 	logger := a.Logger.With().
-		Str("sender_id", senderID).
-		Str("recipient_id", recipientID).
+		Str("sender_id", senderID.EntityID()).
+		Str("recipient_id", recipientID.EntityID()).
 		Stringer("intention_id", intentionID).
 		Logger()
 
@@ -89,7 +90,7 @@ func (a *App) ShareIntention(ctx context.Context, senderID, recipientID string, 
 	// 3. Encrypt and Sign the payload
 	// The AAD (Additional Authenticated Data) includes sender and recipient IDs
 	// to prevent spoofing or re-routing attacks.
-	aad := []byte(senderID + ":" + recipientID)
+	aad := []byte(senderID.String() + ":" + recipientID.String())
 	encryptedKey, encryptedData, err := crypto.Encrypt(payloadBytes, aad, recipientPubKey)
 	if err != nil {
 		return fmt.Errorf("failed to encrypt payload: %w", err)

@@ -1,5 +1,8 @@
 //go:build integration
 
+// REFACTOR: This test is updated to use the canonical urn.URN type to validate
+// the standalone, refactored key service.
+
 package e2e_test
 
 import (
@@ -9,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/illmade-knight/go-key-service/test" // Correctly import the test helper
+	"github.com/illmade-knight/go-secure-messaging/pkg/urn"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -19,9 +23,11 @@ func TestKeyService_E2E(t *testing.T) {
 	defer server.Close()
 
 	// --- 2. Run Test Cases against the live server ---
-	const testUserID = "e2e-user-1"
+	testURN, err := urn.New(urn.SecureMessaging, "user", "e2e-user-1")
+	require.NoError(t, err)
+
 	const testKey = "my-e2e-public-key"
-	keyURL := server.URL + "/keys/" + testUserID
+	keyURL := server.URL + "/keys/" + testURN.String()
 
 	// --- Test POST (Store the key) ---
 	t.Run("POST should store the key and return 201 Created", func(t *testing.T) {

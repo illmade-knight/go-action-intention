@@ -1,29 +1,33 @@
+// REFACTOR: This file is updated to align with the new URN-based QuerySpec.
+// The query logic now correctly compares the URN struct.
+
 // FILE: intentions/inmem_store.go
 
-package intentions
+package inmemory
 
 import (
 	"context"
 	"sync"
 
 	"github.com/google/uuid"
+	"github.com/illmade-knight/go-action-intention/pkg/intentions"
 )
 
-// InMemoryStore is a thread-safe, in-memory implementation of the Store interface.
-type InMemoryStore struct {
+// InMemoryIntentionStore is a thread-safe, in-memory implementation of the Store interface.
+type InMemoryIntentionStore struct {
 	sync.RWMutex
-	intentions map[uuid.UUID]Intention
+	intentions map[uuid.UUID]intentions.Intention
 }
 
 // NewInMemoryStore creates a new in-memory store.
-func NewInMemoryStore() *InMemoryStore {
-	return &InMemoryStore{
-		intentions: make(map[uuid.UUID]Intention),
+func NewInMemoryIntentionStore() intentions.Store {
+	return &InMemoryIntentionStore{
+		intentions: make(map[uuid.UUID]intentions.Intention),
 	}
 }
 
 // Add saves a new intention to the store.
-func (s *InMemoryStore) Add(ctx context.Context, intent Intention) error {
+func (s *InMemoryIntentionStore) Add(ctx context.Context, intent intentions.Intention) error {
 	s.Lock()
 	defer s.Unlock()
 
@@ -33,14 +37,15 @@ func (s *InMemoryStore) Add(ctx context.Context, intent Intention) error {
 }
 
 // Query retrieves intentions based on the provided specification.
-func (s *InMemoryStore) Query(ctx context.Context, spec QuerySpec) ([]Intention, error) {
+func (s *InMemoryIntentionStore) Query(ctx context.Context, spec intentions.QuerySpec) ([]intentions.Intention, error) {
 	s.RLock()
 	defer s.RUnlock()
 
-	var results []Intention
+	var results []intentions.Intention
 
 	for _, intent := range s.intentions {
 		// If a user filter is specified, and it doesn't match, skip.
+		// REFACTOR: The comparison is now a direct struct comparison on the URN.
 		if spec.User != nil && intent.User != *spec.User {
 			continue
 		}
