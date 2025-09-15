@@ -23,11 +23,11 @@ import (
 	"github.com/illmade-knight/go-action-intention/pkg/sharing"
 	"github.com/illmade-knight/go-dataflow/pkg/cache"
 	keyservicetest "github.com/illmade-knight/go-key-service/test"
+	"github.com/illmade-knight/go-routing-service/pkg/routing"
+	routingservicetest "github.com/illmade-knight/go-routing-service/test"
 	"github.com/illmade-knight/go-secure-messaging/pkg/transport"
 	"github.com/illmade-knight/go-secure-messaging/pkg/urn"
 	"github.com/illmade-knight/go-test/emulators"
-	"github.com/illmade-knight/routing-service/pkg/routing"
-	routingservicetest "github.com/illmade-knight/routing-service/test"
 	"github.com/rs/zerolog"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -85,7 +85,7 @@ func TestFullFlow(t *testing.T) {
 
 	payloadReceived := make(chan sharing.SharedPayload, 1)
 	sharedKeyStore := make(map[string][]byte)
-	
+
 	tokenFetcher, err := routingservicetest.NewTestFirestoreTokenFetcher(ctx, fsClient, projectID, logger)
 	require.NoError(t, err)
 	_, err = fsClient.Collection("device-tokens").Doc(userBob.String()).Set(ctx, map[string]interface{}{
